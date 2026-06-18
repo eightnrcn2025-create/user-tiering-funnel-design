@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>用户分层与付费漏斗 · 科学设计方案</title>
+<style>
+  :root{
+    --navy:#16284a; --navy2:#26406e; --accent:#2e6b4f; --warn:#a83a36;
+    --bg:#f4f5f7; --card:#fff; --line:#e7e9ee; --ink:#1f2733; --mut:#6b7280; --slate:#3c4a63;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    font-size:15px;line-height:1.8;-webkit-font-smoothing:antialiased;letter-spacing:.1px}
+  header{background:linear-gradient(120deg,#16284a 0%,#26406e 100%);color:#fff;padding:40px 40px 32px}
+  header .kicker{font-size:12px;letter-spacing:3px;color:#9fb2d6;text-transform:uppercase;margin:0 0 10px}
+  header h1{margin:0 0 10px;font-size:27px;font-weight:600;letter-spacing:.5px}
+  header p{margin:0;font-size:13px;color:#c4cee2}
+  nav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line);padding:11px 20px;display:flex;flex-wrap:wrap;gap:8px}
+  nav a{font-size:13px;color:#46556e;text-decoration:none;padding:6px 13px;border-radius:8px;transition:.15s}
+  nav a:hover{background:var(--navy);color:#fff}
+  .wrap{max-width:1000px;margin:0 auto;padding:30px 28px 80px}
+  section{margin:46px 0;scroll-margin-top:62px}
+  h2.sec{font-size:20px;font-weight:600;color:var(--navy);margin:0 0 6px;display:flex;align-items:baseline;gap:10px}
+  h2.sec .n{font-size:13px;font-weight:600;color:#fff;background:var(--navy);border-radius:6px;padding:2px 9px;letter-spacing:1px}
+  .lead{font-size:13.5px;color:var(--mut);margin:0 0 18px}
+  h3{font-size:16px;font-weight:600;color:var(--slate);margin:24px 0 10px}
+  p{margin:10px 0}
+  /* exec summary */
+  .exec{background:#fff;border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:14px;padding:24px 28px;box-shadow:0 2px 14px rgba(22,40,74,.06)}
+  .exec h2{margin:0 0 14px;font-size:18px;color:var(--navy);font-weight:600}
+  .exec ol{margin:0;padding-left:22px}
+  .exec li{margin:9px 0;font-size:14.5px}
+  .exec b{color:var(--navy)}
+  /* kpi */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:14px;margin:16px 0}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .kpi .lab{font-size:12.5px;color:var(--mut);margin-bottom:7px}
+  .kpi .val{font-size:26px;font-weight:600;color:var(--navy);line-height:1.1}
+  .kpi .sub{font-size:11.5px;color:var(--mut);margin-top:6px}
+  /* tables */
+  table{border-collapse:separate;border-spacing:0;width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:14px 0}
+  th,td{padding:13px 16px;text-align:left;border-bottom:1px solid #eef0f3;vertical-align:top;font-size:13.5px}
+  thead th{background:var(--navy);color:#fff;font-weight:500;font-size:13px;letter-spacing:.3px}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:nth-child(even) td{background:#fafbfc}
+  tbody tr:hover td{background:#f1f5fb}
+  td b,p b{color:var(--navy)}
+  /* funnel */
+  .funnel{margin:16px 0}
+  .frow{display:flex;align-items:center;gap:14px;margin:7px 0}
+  .fbar{height:38px;border-radius:8px;display:flex;align-items:center;padding:0 14px;color:#fff;font-size:13px;font-weight:500;white-space:nowrap;min-width:70px}
+  .fmeta{font-size:12.5px;color:var(--mut)}
+  /* callouts */
+  .callout{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:#fff;padding:15px 18px;margin:16px 0;font-size:13.5px}
+  .callout.warn{border-left-color:var(--warn)}
+  .callout .h{font-weight:600;color:var(--navy);margin-right:6px}
+  ul.clean{margin:10px 0;padding-left:22px}ul.clean li{margin:6px 0;font-size:13.5px}
+  .pill{display:inline-block;color:#fff;border-radius:6px;padding:2px 10px;font-size:12px;font-weight:600}
+  .tag{display:inline-block;border-radius:5px;padding:1px 8px;font-size:11.5px;font-weight:600;margin-right:5px}
+  .t-ok{background:#e8f1ec;color:#2e6b4f}.t-warn{background:#f7ece9;color:#a83a36}
+  .fmeta-foot{color:var(--mut);font-size:12px;margin-top:8px}
+  footer{color:var(--mut);font-size:12px;margin-top:34px;padding-top:18px;border-top:1px solid var(--line);text-align:center}
+  @media(max-width:680px){.wrap{padding:20px 16px 60px}header{padding:30px 20px 24px}.cards{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <p class="kicker">会员体系 · 战略方案</p>
+  <h1>用户分层与付费漏斗 · 科学设计方案</h1>
+  <p>基于平台后台实测数据（2026-06-19 快照）与腾讯心悦 / 网易会员体系对标 ｜ 内部战略材料</p>
+</header>
+<nav>
+  <a href="#summary">执行摘要</a>
+  <a href="#now">现状与核心问题</a>
+  <a href="#active">活跃口径</a>
+  <a href="#tier">消费分层</a>
+  <a href="#funnel">付费漏斗</a>
+  <a href="#data">数据与报表建设</a>
+  <a href="#copy">标杆机制借鉴</a>
+  <a href="#plan">落地优先级</a>
+</nav>
+<div class="wrap">
+
+  <section id="summary">
+    <div class="exec">
+      <h2>执行摘要</h2>
+      <ol>
+        <li><b>规模可观，变现偏弱。</b>平台累计注册约 <b>629 万</b>、日活约 <b>9.2 万</b>；但活跃日付费率仅 <b>1.0%</b>、终身付费率 <b>1.47%</b>，低于成熟手游 / 内容平台 3%–10% 的常见水平。</li>
+        <li><b>三大核心问题。</b>① 会员购买后基本不续费——月卡 / 季卡历史购买约 3.8 万单，当前在册会员仅约 <b>577 人</b>；② 用户成长 / 身份等级体系几乎空置；③ 付费高度长尾，半数付费用户仅充值 <b>¥30</b>。</li>
+        <li><b>增量机会清晰。</b>最大增量在「<b>会员续费</b>」与「<b>老客复购</b>」——老客客单价约为新客的 <b>2 倍</b>，且现有续费率极低，提升空间最大。</li>
+        <li><b>解法。</b>引入腾讯心悦 / 网易已验证的「<b>成长等级 + 会员续费</b>」机制：以免费成长会员做大活跃基数，以付费订阅、成长值定级与高价值用户专属服务做深用户价值。</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="now">
+    <h2 class="sec"><span class="n">01</span>现状与核心问题</h2>
+    <p class="lead">数据来源：平台后台系统统计 / 日报表 / 订单·用户接口，2026-06-19 实时快照。</p>
+    <div class="cards">
+      <div class="kpi"><div class="lab">累计注册用户</div><div class="val">629 万</div><div class="sub">实时增长中</div></div>
+      <div class="kpi"><div class="lab">日活跃用户 DAU（均）</div><div class="val">91,788</div><div class="sub">区间 6.5 万–12.8 万</div></div>
+      <div class="kpi"><div class="lab">活跃日付费率</div><div class="val">1.00%</div><div class="sub">日付费用户约 921</div></div>
+      <div class="kpi"><div class="lab">终身付费率</div><div class="val">1.47%</div><div class="sub">累计付费 9.23 万</div></div>
+    </div>
+    <table>
+      <thead><tr><th>指标</th><th>数值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>新客付费（注册当日付费）</td><td>347 / 日（占付费 37.7%）</td><td>当日新注册转化率约 1.11%，客单价 ¥47–61</td></tr>
+        <tr><td>老客付费（留存用户付费）</td><td>574 / 日（占付费 62.3%）</td><td>客单价 ¥79–100，约为新客 <b>2 倍</b></td></tr>
+        <tr><td>付费订单总数 / 人均</td><td>约 17.4 万单 / 1.89 单·人</td><td>单均 ¥51.94，日 ARPPU 约 ¥77</td></tr>
+        <tr><td>付费产品结构</td><td>月卡（¥30）为主力</td><td>月畅享卡 23,511 单、季卡 8,118 单；大额 G 点（¥328/648）历史仅 49 / 38 单</td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn"><span class="tag t-warn">三大核心问题</span>
+      <b>① 会员严重不续费：</b>月卡 / 季卡历史购买约 3.8 万单，当前在册会员仅约 <b>577 人</b>（月畅享 264 / 季卡 86 / 月新人 227），购买后基本未续费。
+      <b>② 成长 / 身份体系空置：</b>活跃头衔仅 巅峰 0 / 核心 2 / 资深 29 / 常驻 1,129 人，逾 6 千万用户基本没有等级身份。
+      <b>③ 付费高度长尾：</b>半数付费用户仅充值 ¥30，大额产品几无人问津。
+      <br>三者指向同一结论：<b>缺少一套「成长等级 + 会员续费」的运营体系</b>，而这正是腾讯心悦 / 网易最成熟的能力。</div>
+  </section>
+
+  <section id="active">
+    <h2 class="sec"><span class="n">02</span>第一步：统一「活跃」口径</h2>
+    <p class="lead">当前后台仅有「日活」单一口径，且未明确判定动作。建议先固化下列三项，作为后续一切分析的统一分母。</p>
+    <table>
+      <thead><tr><th>要素</th><th>建议口径</th><th>对标参考</th></tr></thead>
+      <tbody>
+        <tr><td>活跃判定</td><td>统一为「当日启动 App 且产生有效会话（≥1 次有效行为）」，按用户去重，剔除测试号</td><td>通用</td></tr>
+        <tr><td>活跃周期</td><td>同时统计 DAU / WAU / MAU，并监测 DAU/MAU 粘性（健康值 ≥ 0.2）</td><td>通用</td></tr>
+        <tr><td>留存</td><td>按注册批次（cohort）统计次日 / 7 日 / 30 日留存</td><td>网易「13 个月滚动」思想</td></tr>
+        <tr><td>分母</td><td>付费漏斗分母统一采用活跃用户，而非累计注册，避免被历史沉默用户稀释</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <div class="callout"><span class="h">为何重要：</span>累计注册约 629 万、日活仅约 9.2 万，存在大量一次性注册的沉默用户。以累计注册为分母（1.47%）会显著低估真实运营效率；以活跃用户为分母（日 1.0%）更能反映在场用户的付费意愿。决策应以活跃口径为主。</div>
+  </section>
+
+  <section id="tier">
+    <h2 class="sec"><span class="n">03</span>第二步：消费等级分层（对标网易 VIP 积分 / 心悦成长值）</h2>
+    <p class="lead">核心思想沿用两家成熟做法：以一套「成长值」将用户钉定到等级，滚动窗口结算、形成升降级动机。</p>
+    <h3>3.1 成长值设计</h3>
+    <ul class="clean">
+      <li><b>主来源 — 充值：</b>1 元 = 10 成长值，与 G 点同口径，直观可感。</li>
+      <li><b>辅来源 — 活跃：</b>每日启动加成、连续登录翻倍（封顶），让高活跃但低付费用户亦有成长感（借鉴网易「在线翻倍」、心悦「每日登录」）。</li>
+      <li><b>滚动窗口：</b>取最近 90–180 天累计成长值定级（平台客单低、频次高，窗口宜短于网易 13 个月），按月结算、到期重判。</li>
+      <li><b>双轨账户：</b>成长值（定级、不可消耗）与 G 点（可消耗）分账，与心悦「成长值 + G 分」、网易「成长积分 + 可用积分」一致。</li>
+    </ul>
+    <h3>3.2 消费等级（已用后台订单接口实测分位校准）</h3>
+    <div class="callout"><span class="tag t-ok">实测分位</span>后台订单接口抽样（近期已付款订单 4,200 单 / 2,876 付费用户，按用户聚合）：付费用户累计充值 <b>中位数 ¥30</b>、P75 ¥60、P90 ¥158、P95 ¥278、P99 ¥924、最高 ¥5,784；订单金额 <b>≤¥30 占 75.5%</b>。分布极度右偏——半数付费用户仅充值 ¥30，头部 1% 充值达 ¥900 以上。</div>
+    <table>
+      <thead><tr><th>等级</th><th>累计充值（滚动）</th><th>占付费用户（实测）</th><th>定位</th><th>建议权益钩子</th></tr></thead>
+      <tbody>
+        <tr><td>L0 免费</td><td>¥0</td><td>占全量 ≈98.5%</td><td>注册未付费</td><td>限免单机、签到激励、首充引导</td></tr>
+        <tr><td>L1 新客</td><td>¥1–30</td><td>≈50%（≤中位数）</td><td>初次付费</td><td>新人 ¥30 送 330 G 点、7 日新手任务</td></tr>
+        <tr><td>L2 普通</td><td>¥31–60</td><td>≈25%（P50–P75）</td><td>复购中</td><td>月卡折扣、连续充值返点</td></tr>
+        <tr><td>L3 活跃付费</td><td>¥61–158</td><td>≈15%（P75–P90）</td><td>稳定付费</td><td>季卡、优先客服、限定内容</td></tr>
+        <tr><td>L4 高价值</td><td>¥159–648</td><td>≈8%（P90–P98）</td><td>重点用户</td><td>充值折扣、专属外观 / 身份、优先体验</td></tr>
+        <tr><td>L5 头部（鲸鱼）</td><td>¥649+（P99≈¥924）</td><td>≈2%</td><td>核心贡献</td><td>1 对 1 服务、专属 / 线下权益（对标心悦 V4/V5）</td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn"><span class="tag t-warn">关键结构</span>付费主力为 <b>¥30 月卡</b>（月畅享卡 23,511 单）与季卡（8,118 单）；大额 G 点几无人单笔购买（¥328/648 档历史仅 49 / 38 单）。头部用户并非购买大额礼包，而是通过<b>高频 ¥30 小额累积</b>（最高累计 ¥5,784，约 190+ 单）。设计上应主打<b>连续充值阶梯返利与会员续费</b>，而非堆砌大额礼包。</div>
+    <p class="fmeta-foot">说明：分位基于近期滚动窗口抽样，终身累计将略高于上表；如需锁定全量 P50/80/95/99，建议由后台对全部约 17.4 万付费订单做一次性离线聚合。会员卡（月 / 季 / 特权）为与消费等级正交的身份，单独标记。</p>
+  </section>
+
+  <section id="funnel">
+    <h2 class="sec"><span class="n">04</span>第三步：标准付费漏斗（定义与现值 / 目标）</h2>
+    <div class="funnel">
+      <div class="frow"><div class="fbar" style="background:#16284a;width:100%">活跃用户 DAU　91,788　100%</div></div>
+      <div class="frow"><div class="fbar" style="background:#26406e;width:72%">次日留存活跃　目标 30–40%</div><span class="fmeta">当前无口径，需补</span></div>
+      <div class="frow"><div class="fbar" style="background:#2e6b4f;width:34%">当日付费　921　1.00%</div><span class="fmeta">目标 1.5–2%</span></div>
+      <div class="frow"><div class="fbar" style="background:#3a7d5e;width:22%">新客首充　347　0.38%</div><span class="fmeta">新注册同日转化 1.11%</span></div>
+      <div class="frow"><div class="fbar" style="background:#4a8f6e;width:26%">老客复购　574　0.63%</div><span class="fmeta">客单约新客 2 倍</span></div>
+      <div class="frow"><div class="fbar" style="background:#a83a36;width:12%">在册会员 ~577　｜　头部 ~2%</div><span class="fmeta">会员续费为最大缺口</span></div>
+    </div>
+    <table>
+      <thead><tr><th>漏斗层</th><th>定义</th><th>现状</th><th>建议监测指标</th></tr></thead>
+      <tbody>
+        <tr><td>活跃</td><td>当日启动且有有效会话（去重）</td><td>DAU 91,788</td><td>DAU / WAU / MAU、粘性</td></tr>
+        <tr><td>留存</td><td>新客次日 / 7 日 / 30 日回访</td><td><span class="tag t-warn">无口径</span></td><td>cohort 留存曲线</td></tr>
+        <tr><td>首充转化</td><td>活跃中首次付费占比</td><td>0.38%</td><td>首充率、首充时长、首充档位</td></tr>
+        <tr><td>复购</td><td>已付费用户再次付费</td><td>0.63%</td><td>复购率、复购周期、ARPPU</td></tr>
+        <tr><td>会员化</td><td>开通月 / 季 / 特权卡</td><td>历史约 3.8 万单，<b>在册仅 ~577</b></td><td>会员渗透率、<b>续费率（当前极低）</b>、到期流失</td></tr>
+        <tr><td>高价值</td><td>进入 L4 / L5</td><td>头部约 2%</td><td>头部占比、Top1% 金额贡献、LTV</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="data">
+    <h2 class="sec"><span class="n">05</span>第四步：数据采集与报表建设</h2>
+    <h3>5.1 用户级聚合宽表（按用户建立，一次性）</h3>
+    <ul class="clean">
+      <li><b>充值：</b>累计充值（pay_total）、近 30 / 90 / 180 天充值、首充日、首充档位、最近付费日、付费次数。</li>
+      <li><b>消费等级：</b>成长值、当前等级 L0–L5、入级日、距下一级差值（用于精准触达）。</li>
+      <li><b>会员状态：</b>是否会员、会员类型、到期日、是否续费。</li>
+      <li><b>活跃 / 留存：</b>最近活跃日、近 30 天活跃天数、注册 cohort、各周期留存标记。</li>
+      <li><b>RFM：</b>最近消费、频次、金额，用于精细分群与召回。</li>
+    </ul>
+    <h3>5.2 需新建 / 增维的报表</h3>
+    <ul class="clean">
+      <li><b>活跃 × 消费等级矩阵：</b>每日 DAU 按 L0–L5 拆分，呈现在场用户的等级结构（即分层漏斗）。</li>
+      <li><b>付费漏斗报表：</b>活跃 → 首充 → 复购 → 会员 → 高价值，按 cohort 看转化。</li>
+      <li><b>留存曲线与 LTV / 回本：</b>按注册渠道、首充档位拆分。</li>
+      <li><b>会员续费 / 到期流失、复购周期、渠道质量（渠道 × 付费率 × LTV）。</b></li>
+    </ul>
+    <div class="callout"><span class="h">现有基础可复用：</span>后台已具备「是否测试」「渠道码」「注册付费 / 留存付费」「每日报表」及用户级 <code style="background:#eef1f7;border-radius:4px;padding:1px 5px">pay_total</code> 字段——在每日报表上叠加<b>消费等级维度</b>，并补<b>留存与 LTV</b> 两张报表，分层漏斗即可成型。</div>
+  </section>
+
+  <section id="copy">
+    <h2 class="sec"><span class="n">06</span>标杆机制借鉴：腾讯心悦 / 网易 → 本平台</h2>
+    <p class="lead">将两家最成熟的机制，对照本平台实测现状，逐条转化为落地动作。</p>
+    <table>
+      <thead><tr><th>腾讯心悦 / 网易 机制</th><th>本平台现状（实测）</th><th>建议落地动作</th></tr></thead>
+      <tbody>
+        <tr><td>网易「免费会员俱乐部」打底 + 心悦「成长值」定级</td><td>6.3 千万用户但无成长 / 等级运营，活跃头衔几乎空置</td><td>建立免费成长会员 VIP0–L5；以「累计充值 + 活跃」计算成长值，滚动 90–180 天结算</td></tr>
+        <tr><td>心悦成长值（充值为主）/ 网易积分（多源）</td><td>充值数据齐全，但无成长值字段在运行</td><td>1 元 = 10 成长值 + 每日登录加成；以实测分位定档（P50 ¥30 / P90 ¥158 / P99 ¥924）</td></tr>
+        <tr><td>网易超级会员年卡：月度折扣 + 双倍积分 + <b>续费</b></td><td>月卡为付费主力（2.35 万单），但<b>在册仅 264，基本不续费</b></td><td>聚焦续费：到期前提醒 + 连续在会加成 + 推年卡锁定，将月卡培育为续费心智</td></tr>
+        <tr><td>心悦双轨：成长值定级 + G 分消耗</td><td>已有 G 点（消耗），缺定级轨</td><td>G 点保留消耗轨，新增成长值定级轨，两账分离</td></tr>
+        <tr><td>等级权益解锁（网易 VIP1 外观 / VIP4 折扣 / VIP5 测试资格）</td><td>已有头衔字段但空置，权益未与等级绑定</td><td>按 L1–L5 解锁：外观 → 折扣 / 优先客服 → 限定内容 → 专属 / 线下</td></tr>
+        <tr><td>心悦顶级「传奇悦享会」/ 网易头部用户专属</td><td>头部靠高频 ¥30 累积（最高 ¥5,784），无专属运营</td><td>L5 头部（¥649+）提供 1 对 1 与专属权益，提升客单</td></tr>
+        <tr><td>滚动窗口结算（网易 13 月 / 心悦 365 天）</td><td>无</td><td>成长值按 90–180 天滚动、到期重算，驱动持续续充</td></tr>
+        <tr><td>网易首登历史返还、分批锁定 14 天</td><td>已有「新人 ¥30 送 330」，但无 7 日留存口径</td><td>引入「首充 / 新手任务分批解锁」，将新客留存延伸至两周</td></tr>
+      </tbody>
+    </table>
+    <div class="callout"><span class="tag t-ok">核心策略</span>平台付费基数（1.47%）与会员续费（在册约 577）均偏弱。建议<b>先借鉴网易「免费成长会员打底」做大活跃基数，再借鉴网易超级会员的「续费 + 月度权益」与心悦的「成长值定级 + 头部专属」做深用户价值</b>。最大的两块增量在「会员续费」与「老客复购」（老客客单约为新客 2 倍）。</div>
+  </section>
+
+  <section id="plan">
+    <h2 class="sec"><span class="n">07</span>落地优先级</h2>
+    <table>
+      <thead><tr><th>优先级</th><th>动作</th><th>预期产出</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill" style="background:#a83a36">P0</span></td><td>统一活跃口径（DAU/WAU/MAU + 留存）；建立用户聚合宽表（累计充值、最近付费日、付费次数）</td><td>可计算真实活跃付费率与留存</td></tr>
+        <tr><td><span class="pill" style="background:#a83a36">P0</span></td><td><b>会员续费机制：</b>到期前提醒、连续在会加成、年卡锁定（针对在册仅约 577 的续费缺口）</td><td>将会员由「一次性购买」转为可续，留存最大杠杆</td></tr>
+        <tr><td><span class="pill" style="background:#c0651a">P1</span></td><td>以累计充值分位定 L0–L5 消费等级；每日报表增加「活跃 × 等级」维度</td><td>分层漏斗正式产出</td></tr>
+        <tr><td><span class="pill" style="background:#c0651a">P1</span></td><td>成长值体系（充值 + 活跃双来源、滚动窗口）与会员身份标记</td><td>对标网易 VIP 积分 / 心悦成长值</td></tr>
+        <tr><td><span class="pill" style="background:#5b4b8a">P2</span></td><td>LTV / 回本、渠道质量、RFM 召回、高价值用户专属运营</td><td>提升首充、复购与头部价值</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>数据来源：平台后台 系统统计 / 每日报表 / 订单·用户接口，2026-06-19 实时快照（每日报表均值口径截至 06-17）。分位为滚动窗口抽样；留存 cohort、渠道付费率、全量精确分位建议由后台离线聚合锁定。对标资料：腾讯心悦俱乐部、网易游戏会员体系。</footer>
+</div>
+</body>
+</html>
